@@ -6,6 +6,12 @@ Electromagnetic simulation of reflector antennas and perfectly conducting scatte
 
 [API handbook](API.md) · [Worked examples](API.md#worked-calls) · [Hardware and precision](API.md#hardware-adaptation) · [Source notices](NOTICE.md)
 
+## Radio Telescope Benchmarks
+
+**[English (PDF)](Radio-Telescope-Benchmarks-EN.pdf)** · **[Deutsch (PDF)](Solververgleich-Radioteleskope-DE.pdf)**
+
+Compare EM Solvers results for SMA, ALMA, LLAMA and AtLAST with published reference data. Both editions contain the same 50 pages of comparisons, plots and sources.
+
 ## First calculation
 
 **Gaussian phase:** new calls default to `standard_180`. For the earlier sign use `source.phase_reference='drd_legacy'`. See [phase and migration](API.md#gaussian-phase-reference) before combining fields from different sources or versions.
