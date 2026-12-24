@@ -1,0 +1,6 @@
+function [field, model, info] = local_spherical_transfer_mpfr( ...
+        source, target, phys, options)
+%LOCAL_SPHERICAL_TRANSFER_MPFR Scaled arbitrary-precision local expansion.
+[field, model, info] = drd_local.core.local_spherical_transfer_multiprecision( ...
+    source, target, phys, options, 'mpfr');
+end

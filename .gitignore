@@ -1,0 +1,21 @@
+# Local builds and sessions
+*.oct
+*.mex*
+*.obj
+*.o
+*.so
+*.dll
+*.dylib
+*.pdb
+*.exe
+*.ptx
+*.cubin
+*.a
+*.lib
+*.asv
+octave-workspace
+*.mat
+*.log
+*.zip
+.DS_Store
+Thumbs.db

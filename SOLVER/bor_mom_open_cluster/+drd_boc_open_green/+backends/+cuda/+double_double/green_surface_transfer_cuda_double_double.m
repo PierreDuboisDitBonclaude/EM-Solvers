@@ -1,0 +1,6 @@
+function [field, info] = green_surface_transfer_cuda_double_double( ...
+        source, target, phys, options)
+%GREEN_SURFACE_TRANSFER_CUDA_DOUBLE_DOUBLE Direct CUDA DD Green sum.
+[field, info] = drd_boc_open_green.core.green_cuda_precision_dispatch( ...
+    source, target, phys, options, 'double_double');
+end

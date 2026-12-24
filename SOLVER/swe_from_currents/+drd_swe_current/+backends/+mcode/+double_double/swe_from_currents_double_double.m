@@ -1,0 +1,6 @@
+function [model, info] = swe_from_currents_double_double( ...
+        source, expansion, phys, options)
+%SWE_FROM_CURRENTS_DOUBLE_DOUBLE Scaled DD Hansen projection.
+[model, info] = drd_swe_current.core.swe_from_currents_multiprecision( ...
+    source, expansion, phys, options, 'double_double');
+end

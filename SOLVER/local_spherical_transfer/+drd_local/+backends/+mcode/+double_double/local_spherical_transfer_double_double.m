@@ -1,0 +1,6 @@
+function [field, model, info] = local_spherical_transfer_double_double( ...
+        source, target, phys, options)
+%LOCAL_SPHERICAL_TRANSFER_DOUBLE_DOUBLE Scaled DD local expansion.
+[field, model, info] = drd_local.core.local_spherical_transfer_multiprecision( ...
+    source, target, phys, options, 'double_double');
+end

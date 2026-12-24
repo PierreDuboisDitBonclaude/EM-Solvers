@@ -1,0 +1,6 @@
+function [Q, detail] = imported_swe_cuda_fp64_scaled( ...
+        field, grid, radius_m, phys, options)
+%IMPORTED_SWE_CUDA_FP64_SCALED CUDA full-sphere scaled analysis.
+[Q, detail] = drd_import.core.imported_swe_cuda_precision_core( ...
+    field, grid, radius_m, phys, options, 'fp64_scaled');
+end

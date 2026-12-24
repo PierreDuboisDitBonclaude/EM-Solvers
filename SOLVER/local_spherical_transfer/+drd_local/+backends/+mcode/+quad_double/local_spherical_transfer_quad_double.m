@@ -1,0 +1,6 @@
+function [field, model, info] = local_spherical_transfer_quad_double( ...
+        source, target, phys, options)
+%LOCAL_SPHERICAL_TRANSFER_QUAD_DOUBLE Scaled QD local expansion.
+[field, model, info] = drd_local.core.local_spherical_transfer_multiprecision( ...
+    source, target, phys, options, 'quad_double');
+end

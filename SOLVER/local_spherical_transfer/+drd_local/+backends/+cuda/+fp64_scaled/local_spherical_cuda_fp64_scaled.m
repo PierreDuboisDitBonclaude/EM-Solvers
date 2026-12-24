@@ -1,0 +1,6 @@
+function [field, model, info] = local_spherical_cuda_fp64_scaled( ...
+        source, target, phys, options)
+%LOCAL_SPHERICAL_CUDA_FP64_SCALED CUDA scaled-FP64 transfer.
+[field, model, info] = drd_local.core.local_spherical_cuda_precision_core( ...
+    source, target, phys, options, 'fp64_scaled');
+end

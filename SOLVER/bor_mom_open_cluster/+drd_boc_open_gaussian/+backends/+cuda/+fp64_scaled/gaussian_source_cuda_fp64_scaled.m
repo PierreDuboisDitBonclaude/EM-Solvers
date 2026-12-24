@@ -1,0 +1,6 @@
+function [field, info] = gaussian_source_cuda_fp64_scaled( ...
+        source, target, phys, options)
+%GAUSSIAN_SOURCE_CUDA_FP64_SCALED CUDA scaled Gaussian source.
+[field, info] = drd_boc_open_gaussian.core.gaussian_cuda_precision_public( ...
+    source, target, phys, options, 'fp64_scaled');
+end

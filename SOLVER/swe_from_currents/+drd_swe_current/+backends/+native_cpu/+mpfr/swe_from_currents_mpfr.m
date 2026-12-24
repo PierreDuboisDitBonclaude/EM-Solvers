@@ -1,0 +1,6 @@
+function [model, info] = swe_from_currents_mpfr( ...
+        source, expansion, phys, options)
+%SWE_FROM_CURRENTS_MPFR Scaled arbitrary-precision Hansen projection.
+[model, info] = drd_swe_current.core.swe_from_currents_multiprecision( ...
+    source, expansion, phys, options, 'mpfr');
+end

@@ -1,0 +1,20 @@
+function binary_file = build_matlab()
+%BUILD_MATLAB Build the open-PEC modal BoR-MoM MEX backend.
+    if exist('OCTAVE_VERSION', 'builtin') ~= 0
+        error('Run this helper from MATLAB.');
+    end
+    folder = fileparts(mfilename('fullpath'));
+    output = drd_boc_open.resource_path(folder, 'build', 'matlab');
+    if ~exist(output, 'dir'), mkdir(output); end
+    source = drd_boc_open.resource_path(folder, 'drd_bor_mom_open_mex.cpp');
+    if ispc
+        mex('-R2018a', '-O', 'COMPFLAGS=$COMPFLAGS /O2 /fp:precise', ...
+            '-outdir', output, '-output', 'drd_bor_mom_open_mex', source);
+    else
+        mex('-R2018a', '-O', ...
+            'CXXFLAGS=$CXXFLAGS -O3 -std=c++17 -ffp-contract=off', ...
+            '-outdir', output, '-output', 'drd_bor_mom_open_mex', source);
+    end
+    binary_file = drd_boc_open.resource_path(output, ['drd_bor_mom_open_mex.', mexext]);
+    fprintf('Built open BoR-MoM MATLAB backend: %s\n', binary_file);
+end

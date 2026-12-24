@@ -1,0 +1,6 @@
+function [model, info] = swe_from_currents_quad_double( ...
+        source, expansion, phys, options)
+%SWE_FROM_CURRENTS_QUAD_DOUBLE Scaled QD Hansen projection.
+[model, info] = drd_swe_current.core.swe_from_currents_multiprecision( ...
+    source, expansion, phys, options, 'quad_double');
+end

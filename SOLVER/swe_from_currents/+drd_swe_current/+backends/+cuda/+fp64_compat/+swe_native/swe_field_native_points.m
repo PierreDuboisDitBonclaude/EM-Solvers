@@ -1,0 +1,59 @@
+function [electric, magnetic, detail] = swe_field_native_points( ...
+        Q, N, radius, theta, phi, phys, alpha, options)
+%SWE_FIELD_NATIVE_POINTS Native CPU/OpenMP/CUDA finite-radius evaluator.
+
+drd_swe_current.backends.cuda.fp64_compat.swe_native.swe_native_activate();
+backend = lower(strtrim(char(backend_value( ...
+    options, 'swe_point_backend', 'native_cpu'))));
+if strcmp(backend, 'native_cpu_serial')
+    [Er, Et, Ep, Hr, Ht, Hp, status] = ...
+        drd_swe_current.native('call', 'backends/cuda/fp64_compat/swe_native/swe_field_native_points.m', 'swe_evaluate_points_serial_mex', Q, radius, theta, phi, ...
+            double(phys.k), alpha);
+    timing = [];
+elseif strcmp(backend, 'native_cpu') || strcmp(backend, 'openmp_cpu')
+    [Er, Et, Ep, Hr, Ht, Hp, status] = ...
+        drd_swe_current.native('call', 'backends/cuda/fp64_compat/swe_native/swe_field_native_points.m', 'swe_evaluate_points_mex', Q, radius, theta, phi, ...
+            double(phys.k), alpha);
+    timing = [];
+elseif strcmp(backend, 'cuda')
+    root = fileparts(mfilename('fullpath'));
+    library = drd_swe_current.resource_path(root, 'bin', 'swe_cuda_backend.dll');
+    [Er, Et, Ep, Hr, Ht, Hp, status, timing] = ...
+        drd_swe_current.native('call', 'backends/cuda/fp64_compat/swe_native/swe_field_native_points.m', 'swe_cuda_points_mex', library, Q, radius, theta, phi, ...
+            double(phys.k), alpha);
+else
+    error('swe_field_native_points:Backend', ...
+        'Unknown swe_point_backend %s.', backend);
+end
+if any(status ~= 0)
+    error('swe_field_native_points:RadialRange', ...
+        '%d point(s) exceeded the native FP64 radial range.', ...
+        sum(status ~= 0));
+end
+electric_scale = phys.k/sqrt(phys.eta_0_admit);
+magnetic_scale = -1i*phys.k*sqrt(phys.eta_0_admit);
+electric = spherical_to_cartesian( ...
+    [Er, Et, Ep].*electric_scale, theta, phi);
+magnetic = spherical_to_cartesian( ...
+    [Hr, Ht, Hp].*magnetic_scale, theta, phi);
+detail = struct('implementation', backend, ...
+    'point_count', numel(radius), 'status', status, ...
+    'timings_ms', timing);
+end
+
+function cartesian = spherical_to_cartesian(spherical, theta, phi)
+ct = cos(theta); st = sin(theta); cp = cos(phi); sp = sin(phi);
+radial = spherical(:, 1); polar = spherical(:, 2);
+azimuthal = spherical(:, 3);
+cartesian = [ ...
+    radial.*st.*cp + polar.*ct.*cp - azimuthal.*sp, ...
+    radial.*st.*sp + polar.*ct.*sp + azimuthal.*cp, ...
+    radial.*ct - polar.*st];
+end
+
+function result = backend_value(options, name, fallback)
+result = fallback;
+if isstruct(options) && isfield(options, name) && ~isempty(options.(name))
+    result = options.(name);
+end
+end

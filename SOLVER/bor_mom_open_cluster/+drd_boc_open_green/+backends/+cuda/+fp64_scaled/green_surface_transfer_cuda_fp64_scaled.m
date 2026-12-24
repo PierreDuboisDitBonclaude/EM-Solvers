@@ -1,0 +1,6 @@
+function [field, info] = green_surface_transfer_cuda_fp64_scaled( ...
+        source, target, phys, options)
+%GREEN_SURFACE_TRANSFER_CUDA_FP64_SCALED Scaled direct CUDA Green sum.
+[field, info] = drd_boc_open_green.core.green_cuda_precision_dispatch( ...
+    source, target, phys, options, 'fp64_scaled');
+end

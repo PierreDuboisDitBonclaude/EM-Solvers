@@ -1,0 +1,23 @@
+function build_swe_from_currents_fp64_scaled()
+%BUILD_SWE_FROM_CURRENTS_FP64_SCALED Build OpenMP scaled-FP64 projector.
+root = fileparts(mfilename('fullpath'));
+solver2 = fileparts(root);
+vendor = drd_swe_current.resource_path(solver2, 'vendor', 'QD');
+includes = {strcat('-I', root), strcat('-I', vendor), ...
+    strcat('-I', drd_swe_current.resource_path(vendor, 'include'))};
+if exist('OCTAVE_VERSION', 'builtin') ~= 0
+    output = drd_swe_current.resource_path(root, 'bin', 'octave');
+    if ~exist(output, 'dir'), mkdir(output); end
+    mkoctfile('--mex', '-O3', '-fopenmp', includes{:}, ...
+        drd_swe_current.resource_path(root, 'swe_from_currents_fp64_scaled_mex.cpp'), ...
+        '-o', drd_swe_current.resource_path(output, ...
+            'swe_from_currents_fp64_scaled_oct.mex'));
+else
+    output = drd_swe_current.resource_path(root, 'bin', 'matlab');
+    if ~exist(output, 'dir'), mkdir(output); end
+    mex('-R2017b', 'COMPFLAGS=$COMPFLAGS /O2 /openmp', includes{:}, ...
+        drd_swe_current.resource_path(root, 'swe_from_currents_fp64_scaled_mex.cpp'), ...
+        '-outdir', output, ...
+        '-output', 'swe_from_currents_fp64_scaled_mex');
+end
+end

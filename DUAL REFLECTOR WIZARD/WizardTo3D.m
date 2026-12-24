@@ -1,0 +1,209 @@
+% Modified for standalone use: square-root ring rule renamed to sqrt_ring.
+function geometry = WizardTo3D(wizard, options)
+%WIZARDTO3D Translate a DualReflectorWizard result to antenna geometry.
+%   No optical quantity is recalculated here. Optional discretizations are
+%   accepted through OPTIONS.primary_discretization and
+%   OPTIONS.secondary_discretization.
+
+if nargin < 2 || isempty(options), options = struct(); end
+validate_wizard(wizard);
+if ~isstruct(options) || ~isscalar(options)
+    error('WizardTo3D:Options', 'options must be one scalar struct.');
+end
+
+type = wizard.system.type;
+prefix = option_text(options, 'id_prefix', type);
+geometry_id = option_text(options, 'geometry_id', [prefix '_geometry']);
+geometry_name = option_text(options, 'geometry_name', ...
+    [display_name(type) ' geometry from DualReflectorWizard']);
+
+ids = struct( ...
+    'global_cs', [prefix '_global_cs'], ...
+    'primary_cs', [prefix '_primary_cs'], ...
+    'secondary_cs', [prefix '_secondary_cs'], ...
+    'feed_cs', [prefix '_feed_cs'], ...
+    'primary', [prefix '_primary'], ...
+    'secondary', [prefix '_secondary'], ...
+    'source', [prefix '_source'], ...
+    'far_field', [prefix '_far_field']);
+
+geometry = AntennaGeometry('new', geometry_id, geometry_name);
+geometry = AntennaGeometry('add_coordinate_system', geometry, ...
+    CoordinateSystem(ids.global_cs, 'Global coordinate system', '', ...
+        [0,0,0], [0,0,0]));
+
+if strcmp(type, 'ringfocus')
+    [geometry, primary, secondary] = translate_ringfocus(geometry,wizard,ids);
+else
+    [geometry, primary, secondary] = translate_classical(geometry,wizard,ids);
+end
+
+geometry = AntennaGeometry('add_reflector', geometry, primary);
+geometry = AntennaGeometry('add_reflector', geometry, secondary);
+geometry = AntennaGeometry('add_source', geometry, ...
+    AntennaSource(ids.source, 'Geometric feed phase center', ids.feed_cs, ...
+        [0,0,0], [0,0,1]));
+geometry = AntennaGeometry('add_far_field', geometry, ...
+    FarFieldGeometry(ids.far_field, 'Boresight far field', ids.global_cs, ...
+        [0,0,0], [0,0,1], [1,0,0]));
+
+geometry = add_optional_discretization(geometry, options, ...
+    'primary_discretization', [prefix '_primary_grid'], ids.primary);
+geometry = add_optional_discretization(geometry, options, ...
+    'secondary_discretization', [prefix '_secondary_grid'], ids.secondary);
+geometry = AntennaGeometry('validate', geometry);
+metadata = struct( ...
+    'schema_version','1.0.0', ...
+    'system_type',type, ...
+    'component_ids',ids, ...
+    'source_wizard_schema_version',wizard.schema_version, ...
+    'translation_only',true);
+if isfield(options,'gaussian_source_defaults')
+    defaults=options.gaussian_source_defaults;
+    if ~isstruct(defaults)||~isscalar(defaults)
+        error('WizardTo3D:GaussianDefaults', ...
+            'gaussian_source_defaults must be one scalar struct.');
+    end
+    defaults.coordinate_system_id=ids.feed_cs;
+    metadata.gaussian_source_defaults=defaults;
+end
+geometry.dual_reflector_wizard = metadata;
+end
+
+function [geometry,primary,secondary] = translate_classical(geometry,wizard,ids)
+secondary_z = wizard.secondary.vertex_rho_z_m(2);
+feed_z = wizard.optical_points.geometric_feed_phase_center_rho_z_m(2);
+if strcmp(wizard.system.type,'gregorian')
+    secondary_rotation = [180,0,0];
+    secondary_normal_sign = 1;
+else
+    secondary_rotation = [0,0,0];
+    secondary_normal_sign = -1;
+end
+
+geometry = AntennaGeometry('add_coordinate_system',geometry, ...
+    CoordinateSystem(ids.primary_cs,'Primary reflector system',ids.global_cs, ...
+        [0,0,0],[0,0,0]));
+geometry = AntennaGeometry('add_coordinate_system',geometry, ...
+    CoordinateSystem(ids.secondary_cs,'Secondary reflector system',ids.primary_cs, ...
+        [0,0,secondary_z],secondary_rotation));
+geometry = AntennaGeometry('add_coordinate_system',geometry, ...
+    CoordinateSystem(ids.feed_cs,'Geometric feed system',ids.primary_cs, ...
+        [0,0,feed_z],[0,0,0]));
+
+primary = conic_reflector(ids.primary,'Primary reflector',ids.primary_cs, ...
+    'parabola',wizard.primary.radius_of_curvature_m,-1, ...
+    wizard.primary.physical_radius_m,wizard.primary.hole_radius_m,1);
+secondary = conic_reflector(ids.secondary,'Secondary reflector',ids.secondary_cs, ...
+    wizard.secondary.conic_type,wizard.secondary.radius_of_curvature_m, ...
+    wizard.secondary.conic_constant,wizard.secondary.physical_radius_m,0, ...
+    secondary_normal_sign);
+end
+
+function [geometry,primary,secondary] = translate_ringfocus(geometry,wizard,ids)
+points = wizard.ring_focus.construction_points_rho_z_m;
+geometry = AntennaGeometry('add_coordinate_system',geometry, ...
+    CoordinateSystem(ids.primary_cs,'Ring-focus primary system',ids.global_cs, ...
+        [0,0,points.P1(2)],[0,0,0]));
+geometry = AntennaGeometry('add_coordinate_system',geometry, ...
+    CoordinateSystem(ids.secondary_cs,'Ring-focus secondary system',ids.global_cs, ...
+        [0,0,points.P4(2)],[0,0,0]));
+geometry = AntennaGeometry('add_coordinate_system',geometry, ...
+    CoordinateSystem(ids.feed_cs,'Ring-focus feed system',ids.global_cs, ...
+        [0,0,points.P5(2)],[0,0,0]));
+
+primary_spec = base_reflector(ids.primary,'Ring-focus primary',ids.primary_cs,1);
+primary_spec.profile = struct( ...
+    'kind','revolved_conic_arc','conic_type','parabola', ...
+    'center_rho_z_m',points.P1,'rotation_deg',0, ...
+    'focal_length_m',wizard.primary.focal_length_m, ...
+    'parameter_start',0, ...
+    'parameter_end',(wizard.primary.physical_radius_m- ...
+        wizard.primary.hole_radius_m)/(2*wizard.primary.focal_length_m));
+primary_spec.rim = circular_rim(wizard.primary.physical_radius_m, ...
+    wizard.primary.hole_radius_m);
+primary_spec.reference = struct('mode','vertex');
+primary = RotationalSymmetric(primary_spec);
+
+secondary_spec = base_reflector(ids.secondary,'Ring-focus secondary', ...
+    ids.secondary_cs,-1);
+secondary_spec.profile = struct( ...
+    'kind','revolved_conic_arc','conic_type','ellipse', ...
+    'center_rho_z_m',wizard.ring_focus.ellipse_center_rho_z_m, ...
+    'rotation_deg',atan2(wizard.ring_focus.ellipse_major_direction_rho_z(2), ...
+        wizard.ring_focus.ellipse_major_direction_rho_z(1))*180/pi, ...
+    'semi_axes_m',[wizard.secondary.semi_major_axis_m, ...
+        wizard.secondary.semi_minor_axis_m], ...
+    'parameter_start',wizard.ring_focus.ellipse_parameter_start_rad, ...
+    'parameter_end',wizard.ring_focus.ellipse_parameter_start_rad+ ...
+        wizard.ring_focus.ellipse_parameter_delta_rad);
+secondary_spec.rim = circular_rim(wizard.secondary.physical_radius_m,0);
+secondary_spec.reference = struct('mode','outer_rim');
+secondary = RotationalSymmetric(secondary_spec);
+end
+
+function reflector = conic_reflector(id,name,cs,type,radius,K,outer,inner,normal_sign)
+spec = base_reflector(id,name,cs,normal_sign);
+spec.profile = struct('kind','conic_surface','conic_type',type, ...
+    'radius_of_curvature_m',radius,'conic_constant',K, ...
+    'branch','vertex_branch');
+spec.rim = circular_rim(outer,inner);
+spec.reference = struct('mode','vertex');
+reflector = RotationalSymmetric(spec);
+end
+
+function spec = base_reflector(id,name,cs,normal_sign)
+spec = struct('id',id,'name',name,'coordinate_system_id',cs, ...
+    'orientation',struct('surface_1_normal_sign',normal_sign, ...
+        'active_surface',1));
+end
+
+function rim = circular_rim(outer_radius,inner_radius)
+outer = struct('kind','circle','center_xy_m',[0,0],'radius_m',outer_radius);
+if inner_radius>0
+    inner = struct('kind','circle','center_xy_m',[0,0],'radius_m',inner_radius);
+else
+    inner = struct('kind','none');
+end
+rim = struct('outer',outer,'inner',inner);
+end
+
+function geometry = add_optional_discretization(geometry,options,field,id,reflector_id)
+if ~isfield(options,field) || isempty(options.(field)), return; end
+request = options.(field);
+if ~isstruct(request) || ~isscalar(request)
+    error('WizardTo3D:Discretization','%s must be one scalar struct.',field);
+end
+request.id = option_text(request,'id',id);
+request.reflector_id = reflector_id;
+if ~isfield(request,'azimuth_rule') || isempty(request.azimuth_rule)
+    request.azimuth_rule = 'sqrt_ring';
+end
+geometry = AntennaGeometry('add_discretization',geometry,request);
+end
+
+function validate_wizard(wizard)
+if ~isstruct(wizard) || ~isscalar(wizard) || ...
+        ~isfield(wizard,'format') || ~strcmp(wizard.format,'dual_reflector_wizard') || ...
+        ~isfield(wizard,'system') || ~isfield(wizard.system,'type')
+    error('WizardTo3D:Wizard','Input is not a DualReflectorWizard result.');
+end
+end
+
+function value = option_text(options,name,fallback)
+value = fallback;
+if isfield(options,name) && ~isempty(options.(name)), value=options.(name); end
+if isstring(value) && isscalar(value), value=char(value); end
+if ~ischar(value) || isempty(strtrim(value))
+    error('WizardTo3D:Text','%s must be nonempty text.',name);
+end
+value=strtrim(value);
+end
+
+function name = display_name(type)
+switch type
+    case 'cassegrain', name='Cassegrain';
+    case 'gregorian', name='Gregorian';
+    otherwise, name='Ring focus';
+end
+end

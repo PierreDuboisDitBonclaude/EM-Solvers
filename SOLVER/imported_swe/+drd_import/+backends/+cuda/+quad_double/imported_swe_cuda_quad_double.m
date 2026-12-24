@@ -1,0 +1,6 @@
+function [Q, detail] = imported_swe_cuda_quad_double( ...
+        field, grid, radius_m, phys, options)
+%IMPORTED_SWE_CUDA_QUAD_DOUBLE CUDA full-sphere QD analysis.
+[Q, detail] = drd_import.core.imported_swe_cuda_precision_core( ...
+    field, grid, radius_m, phys, options, 'quad_double');
+end

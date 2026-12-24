@@ -1,0 +1,6 @@
+function [field, info] = gaussian_source_cuda_fp64_compat( ...
+        source, target, phys, options)
+%GAUSSIAN_SOURCE_CUDA_FP64_COMPAT CUDA compatibility Gaussian source.
+[field, info] = drd_bor_closed_gaussian.core.gaussian_cuda_precision_public( ...
+    source, target, phys, options, 'fp64_compat');
+end

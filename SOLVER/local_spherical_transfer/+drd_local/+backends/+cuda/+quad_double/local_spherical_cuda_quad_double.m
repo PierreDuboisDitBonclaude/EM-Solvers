@@ -1,0 +1,6 @@
+function [field, model, info] = local_spherical_cuda_quad_double( ...
+        source, target, phys, options)
+%LOCAL_SPHERICAL_CUDA_QUAD_DOUBLE CUDA quad-double transfer.
+[field, model, info] = drd_local.core.local_spherical_cuda_precision_core( ...
+    source, target, phys, options, 'quad_double');
+end
